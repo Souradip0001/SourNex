@@ -80,38 +80,71 @@
                 <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-zinc-800 to-zinc-900 border border-luxury-gold/30 flex items-center justify-center mx-auto shadow-gold-glow">
                     <span class="text-luxury-gold font-bold text-base tracking-wider">S</span>
                 </div>
-                <h2 id="auth-title" class="text-sm font-semibold tracking-widest text-white uppercase pt-1">Account Access</h2>
-                <p id="auth-subtitle" class="text-xs text-zinc-500 font-mono tracking-wide">Auth0 Encrypted Identity &bull; Optional API Key</p>
+                <h2 id="auth-title" class="text-sm font-semibold tracking-widest text-white uppercase pt-1">SourNexZ Access</h2>
+                <p id="auth-subtitle" class="text-xs text-zinc-500 font-mono tracking-wide">SourNexZ Identity Matrix &bull; Optional API Key</p>
             </div>
 
-            <!-- Dynamic Token Limit / Verification Notice Banner -->
+            <!-- Dynamic Token Limit / Status Notice Banner -->
             <div id="auth-limit-notice" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs font-mono leading-relaxed">
                 <p id="auth-limit-notice-text" class="text-zinc-200"></p>
             </div>
 
+            <!-- GUEST / SIGN-IN / CREATE ACCOUNT FORM -->
             <form id="credentials-form" class="space-y-3.5">
 
-                <!-- Optional Provider API Key -->
-                <div id="api-key-container" class="space-y-1.5">
+                <!-- Custom Username Input Container (Visible on Sign Up) -->
+                <div id="username-container" class="space-y-1 hidden">
                     <div class="flex items-center justify-between gap-2">
-                        <label for="user-provider-key" class="text-xs font-mono tracking-wide text-zinc-400 uppercase">OpenRouter Key</label>
-                        <span class="text-[11px] font-mono text-luxury-gold/80 uppercase">Optional</span>
+                        <label for="username" class="text-xs font-mono tracking-wide text-zinc-400 uppercase">Operator Username</label>
+                        <span id="username-availability-status" class="text-[11px] font-mono text-zinc-500">Unique handle</span>
                     </div>
-                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                        <input id="user-provider-key" type="password" class="flex-1 min-w-0" placeholder="sk-or-v1-... (blank = server access)" autocomplete="off">
-                        <div class="flex items-center gap-2 w-full sm:w-auto">
-                            <button type="button" id="save-provider-key-btn" class="flex-1 sm:flex-initial min-h-[40px] px-3 py-2 text-xs font-mono uppercase rounded-lg border border-luxury-gold/40 text-luxury-gold hover:bg-luxury-gold/10 transition-colors cursor-pointer whitespace-nowrap">Save</button>
-                            <button type="button" id="clear-provider-key-btn" class="flex-1 sm:flex-initial min-h-[40px] px-3 py-2 text-xs font-mono uppercase rounded-lg border border-zinc-800 text-zinc-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap">Clear</button>
-                        </div>
-                    </div>
-                    <p class="text-[11px] text-zinc-500 leading-relaxed">Leave blank to connect via SourNex server access, or add your own key (stored locally in your browser).</p>
+                    <input id="username" type="text" placeholder="e.g. CyberOperator99" autocomplete="username">
                 </div>
 
-                <!-- Terms & Conditions Checkbox (Required for new account signup) -->
+                <!-- Date of Birth Input Container (Visible on Sign Up) -->
+                <div id="dob-container" class="space-y-1 hidden">
+                    <label for="dob" class="text-xs font-mono tracking-wide text-zinc-400 uppercase">Date of Birth</label>
+                    <input id="dob" type="date">
+                </div>
+
+                <!-- Email Address -->
+                <div id="email-container" class="space-y-1">
+                    <label for="email" class="text-xs font-mono tracking-wide text-zinc-400 uppercase">Email Address</label>
+                    <input id="email" type="email" required placeholder="operator@sournexz.io" autocomplete="email">
+                </div>
+
+                <!-- Password -->
+                <div id="password-container" class="space-y-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="password" class="text-xs font-mono tracking-wide text-zinc-400 uppercase">Password</label>
+                        <button type="button" id="forgot-password-link" class="text-xs font-mono text-luxury-gold hover:underline focus:outline-none cursor-pointer">
+                            Forgot Password?
+                        </button>
+                    </div>
+                    <div class="relative">
+                        <input id="password" type="password" placeholder="••••••••" class="w-full pr-11" autocomplete="current-password">
+                        <button type="button" aria-label="Toggle password visibility" aria-pressed="false" class="toggle-password absolute right-2 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] flex items-center justify-center text-zinc-400 hover:text-zinc-200 cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Confirm Password -->
+                <div id="confirm-password-container" class="space-y-1 hidden">
+                    <label for="confirm-password" class="text-xs font-mono tracking-wide text-zinc-400 uppercase">Confirm Password</label>
+                    <div class="relative">
+                        <input id="confirm-password" type="password" placeholder="••••••••" class="w-full pr-11" autocomplete="new-password">
+                        <button type="button" aria-label="Toggle confirm password visibility" aria-pressed="false" class="toggle-password absolute right-2 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] flex items-center justify-center text-zinc-400 hover:text-zinc-200 cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Terms & Conditions Checkbox -->
                 <div id="terms-container" class="flex items-start space-x-2.5 pt-1 hidden">
                     <input id="terms-checkbox" type="checkbox" class="mt-0.5 h-4 w-4 rounded bg-luxury-dark border-luxury-border text-luxury-gold focus:ring-0 focus:ring-offset-0 cursor-pointer shrink-0">
                     <label for="terms-checkbox" class="text-xs text-zinc-400 leading-snug select-none">
-                        I agree to the <a href="/terms.html" target="_blank" rel="noopener noreferrer" class="text-luxury-gold hover:underline">Terms of Service</a> and <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="text-luxury-gold hover:underline">Privacy Policy</a> (Zero prompt-retention protocol).
+                        I agree to the <a href="/terms.html" target="_blank" rel="noopener noreferrer" class="text-luxury-gold hover:underline">Terms of Service</a> and <a href="/privacy.html" target="_blank" rel="noopener noreferrer" class="text-luxury-gold hover:underline">Privacy Policy</a>.
                     </label>
                 </div>
 
@@ -120,28 +153,110 @@
                     <div id="turnstile-slot"></div>
                 </div>
 
+                <!-- OTP INPUT STEP -->
+                <div id="otp-step-container" class="space-y-3 hidden">
+                    <div class="p-3 rounded-xl bg-luxury-gold/10 border border-luxury-gold/30 text-luxury-gold text-[11px] font-mono leading-relaxed space-y-1">
+                        <div class="flex items-center space-x-2 font-bold uppercase tracking-wider text-[10px]">
+                            <svg class="w-4 h-4 text-luxury-gold" width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path>
+                            </svg>
+                            <span>Enter 6-Digit Security Code</span>
+                        </div>
+                        <p class="text-zinc-400">We sent a SourNexZ verification code to your email address.</p>
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="otp-code" class="text-[10px] font-mono tracking-wider text-zinc-500 uppercase">Verification OTP</label>
+                        <input id="otp-code" type="text" maxlength="6" placeholder="123456" class="text-center tracking-[0.5em] font-mono text-base font-bold" inputmode="numeric">
+                    </div>
+                </div>
+
                 <button id="btn-submit" type="submit" class="w-full min-h-[44px] py-2.5 text-xs font-bold tracking-widest uppercase rounded-xl bg-luxury-gold text-black hover:bg-amber-400 active:scale-[0.99] transition-all cursor-pointer">
-                    Sign In with Email
+                    Sign In to SourNexZ
                 </button>
             </form>
 
-            <div class="relative flex py-1 items-center">
-                <div class="flex-grow border-t border-luxury-border/60"></div>
-                <span class="flex-shrink mx-3 text-[11px] font-mono text-zinc-500 uppercase tracking-widest">Or Continue With</span>
-                <div class="flex-grow border-t border-luxury-border/60"></div>
+            <!-- AUTHENTICATED PROFILE SETTINGS VIEW -->
+            <div id="auth-profile-view" class="hidden space-y-4">
+                <div class="p-3 rounded-xl bg-zinc-950/80 border border-zinc-800/80 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <p id="profile-handle-display" class="text-xs font-mono font-semibold text-luxury-gold truncate">@operator</p>
+                        <p id="profile-email-display" class="text-[11px] text-zinc-400 truncate">operator@sournexz.io</p>
+                    </div>
+                    <span id="profile-providers-badge" class="text-[10px] font-mono uppercase px-2 py-0.5 rounded border border-zinc-800 text-zinc-400 shrink-0">Verified</span>
+                </div>
+
+                <!-- Change Username (Searches NeonDB before accepting) -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <label for="profile-username-input" class="text-xs font-mono tracking-wide text-zinc-400 uppercase">Change Username</label>
+                        <span id="profile-username-status" class="text-[11px] font-mono text-zinc-500">Checked against DB</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input id="profile-username-input" type="text" class="flex-1 min-w-0" placeholder="new_username" autocomplete="off">
+                        <button type="button" id="profile-check-username-btn" class="min-h-[40px] px-3 py-2 text-xs font-mono uppercase rounded-lg border border-zinc-700 text-zinc-200 hover:border-luxury-gold/50 transition-colors cursor-pointer whitespace-nowrap">Check</button>
+                        <button type="button" id="profile-save-username-btn" class="min-h-[40px] px-3 py-2 text-xs font-mono uppercase rounded-lg border border-luxury-gold/50 text-luxury-gold hover:bg-luxury-gold/10 transition-colors cursor-pointer whitespace-nowrap">Save</button>
+                    </div>
+                </div>
+
+                <!-- Change / Set Password -->
+                <form id="profile-password-form" class="space-y-2 pt-2 border-t border-white/[0.06]">
+                    <div class="flex items-center justify-between gap-2">
+                        <span id="profile-password-heading" class="text-xs font-mono tracking-wide text-zinc-400 uppercase">Change Password</span>
+                    </div>
+                    <div id="profile-current-password-wrap">
+                        <input id="profile-current-password" type="password" placeholder="Current password" autocomplete="current-password">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input id="profile-new-password" type="password" placeholder="New password (6+ chars)" autocomplete="new-password">
+                        <input id="profile-confirm-password" type="password" placeholder="Confirm new password" autocomplete="new-password">
+                    </div>
+                    <button type="submit" id="profile-save-password-btn" class="w-full min-h-[38px] py-2 text-xs font-mono uppercase tracking-wider rounded-lg border border-zinc-700 text-zinc-200 hover:border-luxury-gold/50 hover:text-luxury-gold transition-colors cursor-pointer">
+                        Update Password
+                    </button>
+                </form>
+
+                <button type="button" id="profile-logout-btn" class="w-full min-h-[40px] py-2 text-xs font-mono font-semibold uppercase tracking-wider rounded-xl border border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20 transition-colors cursor-pointer">
+                    Sign Out
+                </button>
             </div>
 
-            <div class="grid grid-cols-2 gap-3">
-                <button id="btn-google" type="button" class="min-h-[42px] flex items-center justify-center space-x-2 py-2 border border-luxury-border bg-luxury-dark/40 rounded-xl hover:bg-zinc-900 transition-colors text-xs text-zinc-200 font-medium cursor-pointer">
-                    <span>Google</span>
-                </button>
-                <button id="btn-github" type="button" class="min-h-[42px] flex items-center justify-center space-x-2 py-2 border border-luxury-border bg-luxury-dark/40 rounded-xl hover:bg-zinc-900 transition-colors text-xs text-zinc-200 font-medium cursor-pointer">
-                    <span>GitHub</span>
-                </button>
+            <!-- Shared Optional Provider API Key -->
+            <div id="api-key-container" class="space-y-1.5 pt-2 border-t border-white/[0.06]">
+                <div class="flex items-center justify-between gap-2">
+                    <label for="user-provider-key" class="text-xs font-mono tracking-wide text-zinc-400 uppercase">OpenRouter Key</label>
+                    <span class="text-[11px] font-mono text-luxury-gold/80 uppercase">Optional</span>
+                </div>
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                    <input id="user-provider-key" type="password" class="flex-1 min-w-0" placeholder="sk-or-v1-... (blank = server access)" autocomplete="off">
+                    <div class="flex items-center gap-2 w-full sm:w-auto">
+                        <button type="button" id="save-provider-key-btn" class="flex-1 sm:flex-initial min-h-[40px] px-3 py-2 text-xs font-mono uppercase rounded-lg border border-luxury-gold/40 text-luxury-gold hover:bg-luxury-gold/10 transition-colors cursor-pointer whitespace-nowrap">Save</button>
+                        <button type="button" id="clear-provider-key-btn" class="flex-1 sm:flex-initial min-h-[40px] px-3 py-2 text-xs font-mono uppercase rounded-lg border border-zinc-800 text-zinc-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap">Clear</button>
+                    </div>
+                </div>
+                <p class="text-[11px] text-zinc-500 leading-relaxed">Leave blank to connect via SourNex server access, or add your own key (stored locally in your browser).</p>
+            </div>
+
+            <!-- Social Auth Divider & Buttons (Hidden when logged in) -->
+            <div id="auth-social-section" class="space-y-3">
+                <div class="relative flex py-1 items-center">
+                    <div class="flex-grow border-t border-luxury-border/60"></div>
+                    <span class="flex-shrink mx-3 text-[11px] font-mono text-zinc-500 uppercase tracking-widest">Or Continue With</span>
+                    <div class="flex-grow border-t border-luxury-border/60"></div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="btn-google" type="button" class="min-h-[42px] flex items-center justify-center space-x-2 py-2 border border-luxury-border bg-luxury-dark/40 rounded-xl hover:bg-zinc-900 transition-colors text-xs text-zinc-200 font-medium cursor-pointer">
+                        <span>Google</span>
+                    </button>
+                    <button id="btn-github" type="button" class="min-h-[42px] flex items-center justify-center space-x-2 py-2 border border-luxury-border bg-luxury-dark/40 rounded-xl hover:bg-zinc-900 transition-colors text-xs text-zinc-200 font-medium cursor-pointer">
+                        <span>GitHub</span>
+                    </button>
+                </div>
             </div>
 
             <div class="text-center pt-1 flex flex-col space-y-2">
-                <div>
+                <div id="auth-toggle-row">
                     <span id="toggle-msg" class="text-xs text-zinc-400">New to SourNex?</span>
                     <a href="#" id="auth-toggle" class="text-xs text-luxury-gold hover:underline ml-1">Create Account</a>
                 </div>
@@ -151,6 +266,24 @@
             </div>
         </div>
     </div>
+
+    <!-- SAVED CHATS DRAWER (Authenticated Users) -->
+    <aside id="saved-chats-drawer" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex justify-start" aria-hidden="true" role="dialog" aria-label="Saved Chat History">
+        <div class="w-80 max-w-[85vw] h-full bg-[#0f0f12] border-r border-zinc-800 flex flex-col p-3.5 space-y-3 shadow-2xl">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-white/[0.06]">
+                <span class="text-xs font-mono font-semibold uppercase tracking-wider text-luxury-gold">Saved Chats</span>
+                <button type="button" id="saved-chats-close-btn" aria-label="Close saved chats" class="min-h-[34px] min-w-[34px] flex items-center justify-center text-zinc-400 hover:text-white rounded-lg cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <button type="button" id="new-saved-chat-btn" class="w-full min-h-[38px] px-3 py-2 text-xs font-mono uppercase tracking-wider rounded-xl border border-luxury-gold/40 bg-luxury-gold/10 text-luxury-gold hover:bg-luxury-gold/20 transition-colors cursor-pointer">
+                + New Chat Thread
+            </button>
+            <div id="saved-chats-list" class="flex-1 min-h-0 overflow-y-auto space-y-1.5 pr-0.5">
+                <p class="text-xs text-zinc-500 italic px-2 py-3">No saved conversations yet.</p>
+            </div>
+        </div>
+    </aside>
 
     <!-- MAIN HEADER -->
     <header class="border-b border-luxury-border bg-luxury-dark/60 backdrop-blur-md px-3 sm:px-5 py-2 sm:py-2.5 w-full shrink-0 flex items-center justify-between gap-2 sm:gap-4 sticky top-0 z-40">
@@ -238,9 +371,14 @@
                         </div>
                     </div>
 
-                    <button type="button" id="clear-thread-btn" class="min-h-[30px] text-[11px] font-mono uppercase tracking-wider text-zinc-400 hover:text-luxury-gold transition-colors px-2.5 py-1 rounded-lg border border-zinc-800/80 cursor-pointer whitespace-nowrap shrink-0">
-                        Clear
-                    </button>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" id="saved-chats-btn" class="hidden min-h-[30px] text-[11px] font-mono uppercase tracking-wider text-zinc-300 hover:text-luxury-gold transition-colors px-2.5 py-1 rounded-lg border border-zinc-800 bg-zinc-950/80 cursor-pointer whitespace-nowrap">
+                            Chats
+                        </button>
+                        <button type="button" id="clear-thread-btn" class="min-h-[30px] text-[11px] font-mono uppercase tracking-wider text-zinc-400 hover:text-luxury-gold transition-colors px-2.5 py-1 rounded-lg border border-zinc-800/80 cursor-pointer whitespace-nowrap">
+                            Clear
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -255,9 +393,6 @@
 
         </div>
     </footer>
-
-    <!-- EXTERNAL DEPENDENCIES -->
-    <script src="https://cdn.auth0.com/js/auth0-spa-js/2.30/auth0-spa-js.production.js" defer></script>
 
     <!-- APPLICATION LOGIC SCRIPTS -->
     <script src="assets/js/toast.js" defer></script>
