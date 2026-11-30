@@ -104,6 +104,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (result.compressed) {
                     lastMessageContext = result.context;
                     isContextCompressed = true;
+                    window.SourNexFeatures?.onContextUpdated?.({
+                        compressedMemory: lastMessageContext,
+                        isCompressed: true,
+                        activeModel: selectedModelId
+                    });
                 }
             } finally {
                 activeCompressionPromise = null;
@@ -162,15 +167,108 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>`;
 
     // --- CLEAR THREAD CONTROL ---
+    function resetThreadWorkspace() {
+        lastMessageContext = '';
+        hasChatHistory = false;
+        isContextCompressed = false;
+        lastRespondedModelId = '';
+        outputLayerCounter = 1;
+        if (chatThread) chatThread.innerHTML = SYSTEM_WELCOME_HTML;
+    }
+
+    function loadSavedConversation(conversation, messages) {
+        if (!chatThread || !conversation) return;
+        resetThreadWorkspace();
+
+        const transcriptParts = [];
+        let maxLayer = 0;
+
+        (Array.isArray(messages) ? messages : []).forEach((msg) => {
+            if (msg.role === 'user') {
+                appendUserMessage(msg.content || '');
+                transcriptParts.push(`User: ${msg.content || ''}`);
+            } else {
+                const layerNum = Number(msg.layer_num) || (maxLayer + 1);
+                if (layerNum > maxLayer) maxLayer = layerNum;
+
+                uniqueSeqCounter += 1;
+                const uniqueId = `seq-${Date.now()}-${uniqueSeqCounter}`;
+                const modelId = msg.model_id || conversation.active_model || 'openrouter/free';
+                const conf = modelMetadataRegistry[modelId] || {
+                    name: msg.model_name || 'SourNex AI',
+                    short: msg.model_short || 'AI'
+                };
+                const modelName = msg.model_name || conf.name;
+                const modelShort = msg.model_short || conf.short;
+
+                const modelHtml = `
+                    <div class="flex items-start gap-2 sm:gap-3 animate-fade-in w-full min-w-0">
+                        <div id="${uniqueId}-short" class="h-6 w-6 sm:h-7 sm:w-7 rounded-md border border-zinc-800 text-zinc-300 bg-zinc-950 flex items-center justify-center flex-shrink-0 text-[10px] font-bold tracking-tight mt-0.5">${escapeHtml(modelShort)}</div>
+                        <div class="bg-luxury-surface border border-luxury-border px-3 py-2.5 sm:px-3.5 sm:py-3 rounded-xl shadow-gold-glow flex-1 min-w-0 max-w-full sm:max-w-[90%]">
+                            <div class="flex items-center justify-between gap-2 border-b border-luxury-border/50 pb-1.5 mb-2.5 min-w-0">
+                                <p id="${uniqueId}-name" class="text-[11px] sm:text-xs text-luxury-gold tracking-wide uppercase font-semibold truncate min-w-0">${escapeHtml(modelName)}</p>
+                                <button type="button" onclick="toggleMetadata('${uniqueId}')" class="flex items-center gap-1 text-[11px] text-zinc-400 hover:text-luxury-gold focus:outline-none cursor-pointer whitespace-nowrap shrink-0 py-0.5 px-1 rounded">
+                                    <span>Layer ${layerNum}</span>
+                                    <svg id="chev-${uniqueId}" class="w-3 h-3 transform transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                                </button>
+                            </div>
+                            <div id="meta-${uniqueId}" class="hidden mb-2.5 p-2 bg-luxury-dark/60 border border-luxury-border/60 rounded-lg text-[11px] font-mono text-zinc-400 space-y-1 break-words overflow-hidden">
+                                <div><span class="text-luxury-gold/70">Dynamic ID Tag:</span> <span id="${uniqueId}-tag" class="text-zinc-500">${escapeHtml(modelId)}</span></div>
+                            </div>
+                            <div class="snx-msg-text text-zinc-200 min-w-0 break-words" id="${uniqueId}-text"></div>
+                        </div>
+                    </div>`;
+
+                chatThread.insertAdjacentHTML('beforeend', modelHtml);
+                const textEl = document.getElementById(`${uniqueId}-text`);
+                if (textEl) {
+                    if (typeof window.renderSafeMarkdown === 'function') {
+                        window.renderSafeMarkdown(textEl, msg.content || '');
+                    } else {
+                        textEl.textContent = msg.content || '';
+                    }
+                }
+                transcriptParts.push(`Assistant: ${msg.content || ''}`);
+            }
+        });
+
+        lastRespondedModelId = conversation.last_responded_model || conversation.active_model || '';
+        isContextCompressed = Boolean(conversation.is_compressed);
+        lastMessageContext = (conversation.compressed_memory || '').trim() || transcriptParts.join('\n');
+        hasChatHistory = transcriptParts.length > 0;
+        outputLayerCounter = maxLayer + 1;
+
+        if (conversation.active_model && dynamicModelDock) {
+            const matchingBtn = Array.from(dynamicModelDock.querySelectorAll('button:not([disabled])'))
+                .find((b) => b.getAttribute('data-model-id') === conversation.active_model);
+            if (matchingBtn) {
+                document.querySelectorAll('#dynamic-model-dock button:not([disabled])').forEach((b) => {
+                    b.classList.remove('border-luxury-gold/40', 'text-luxury-gold', 'bg-luxury-gold/10');
+                    b.classList.add('border-transparent', 'text-zinc-300');
+                    b.setAttribute('aria-selected', 'false');
+                });
+                matchingBtn.classList.add('border-luxury-gold/40', 'text-luxury-gold', 'bg-luxury-gold/10');
+                matchingBtn.classList.remove('border-transparent', 'text-zinc-300');
+                matchingBtn.setAttribute('aria-selected', 'true');
+                selectedModelId = conversation.active_model;
+                const conf = modelMetadataRegistry[selectedModelId];
+                if (conf && selectedModelLabel) selectedModelLabel.textContent = conf.name;
+            }
+        }
+
+        chatThread.scrollTop = chatThread.scrollHeight;
+    }
+
+    window.SourNexChatBridge = {
+        startNewThread: resetThreadWorkspace,
+        loadSavedConversation
+    };
+
     if (clearThreadBtn && chatThread) {
         clearThreadBtn.addEventListener('click', () => {
             if (isGenerating) return;
-            lastMessageContext = '';
-            hasChatHistory = false;
-            isContextCompressed = false;
-            lastRespondedModelId = '';
-            outputLayerCounter = 1;
-            chatThread.innerHTML = SYSTEM_WELCOME_HTML;
+            resetThreadWorkspace();
+            window.SourNexFeatures?.clearActiveConversation?.();
             if (window.showToast) window.showToast('Conversation thread cleared.', 'info', 2200);
         });
     }
@@ -755,6 +853,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 hasChatHistory = true;
                 isContextCompressed = false;
                 lastRespondedModelId = usedModelId;
+
+                const usedConf = modelMetadataRegistry[usedModelId] || {
+                    name: usedModelId.split('/')[1] || usedModelId,
+                    short: 'AI'
+                };
+                window.SourNexFeatures?.onTurnSaved?.({
+                    promptText,
+                    assistantReply: successfulResponse,
+                    modelId: usedModelId,
+                    modelName: usedConf.name,
+                    modelShort: usedConf.short || 'AI',
+                    layerNum: outputLayerCounter,
+                    compressedMemory: lastMessageContext,
+                    isCompressed: isContextCompressed
+                });
             } else {
                 textTarget.textContent = 'All available network model layers are temporarily busy or rate-limited. Please try again shortly.';
             }
