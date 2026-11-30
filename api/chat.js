@@ -254,8 +254,11 @@ ${trimmedHistory}
             }
 
         } catch (err) {
+            console.error('[SourNex Chat API Error]:', err);
             const status = err.name === 'TimeoutError' ? 504 : 500;
-            return res.status(status).json({ error: err.message });
+            return res.status(status).json({
+                error: status === 504 ? 'Model request timed out.' : 'AI proxy error. Please try again.'
+            });
         }
     }
 

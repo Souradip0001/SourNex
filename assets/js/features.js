@@ -186,13 +186,303 @@
         });
     }
 
+    // --- 4. SAVED CHAT HISTORY DRAWER & NEONDB SYNC (AUTHENTICATED USERS) ---
+    let currentConversationId = null;
+    let cachedConversations = [];
+
+    function formatRelativeTime(isoString) {
+        if (!isoString) return '';
+        const ts = new Date(isoString).getTime();
+        if (Number.isNaN(ts)) return '';
+        const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+        if (diffSec < 60) return 'just now';
+        if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+        if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+        return new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    }
+
+    function setDrawerOpen(open) {
+        const drawer = document.getElementById('saved-chats-drawer');
+        if (!drawer) return;
+        if (open) {
+            drawer.classList.remove('hidden');
+            drawer.setAttribute('aria-hidden', 'false');
+            refreshSavedChats();
+        } else {
+            drawer.classList.add('hidden');
+            drawer.setAttribute('aria-hidden', 'true');
+        }
+    }
+
+    function renderSavedChatsList(conversations) {
+        const listEl = document.getElementById('saved-chats-list');
+        if (!listEl) return;
+
+        listEl.innerHTML = '';
+        if (!Array.isArray(conversations) || conversations.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'text-xs text-zinc-500 italic px-2 py-3';
+            empty.textContent = 'No saved conversations yet. Send a message while signed in to save it here.';
+            listEl.appendChild(empty);
+            return;
+        }
+
+        conversations.forEach((conv) => {
+            const row = document.createElement('div');
+            const isActive = conv.id === currentConversationId;
+            row.className = `group flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl border transition-colors cursor-pointer ${
+                isActive
+                    ? 'border-luxury-gold/50 bg-luxury-gold/10 text-white'
+                    : 'border-zinc-800/80 bg-zinc-950/70 text-zinc-300 hover:border-zinc-700 hover:text-white'
+            }`;
+
+            const infoBtn = document.createElement('button');
+            infoBtn.type = 'button';
+            infoBtn.className = 'flex-1 min-w-0 text-left focus:outline-none cursor-pointer';
+
+            const titleEl = document.createElement('p');
+            titleEl.className = 'text-xs font-medium truncate';
+            titleEl.textContent = conv.title || 'Untitled Thread';
+
+            const metaEl = document.createElement('p');
+            metaEl.className = 'text-[10px] font-mono text-zinc-500 mt-0.5 truncate';
+            const msgCount = Number(conv.message_count) || 0;
+            const timeLabel = formatRelativeTime(conv.updated_at);
+            metaEl.textContent = `${msgCount} ${msgCount === 1 ? 'msg' : 'msgs'}${timeLabel ? ` · ${timeLabel}` : ''}`;
+
+            infoBtn.appendChild(titleEl);
+            infoBtn.appendChild(metaEl);
+
+            infoBtn.addEventListener('click', () => {
+                openSavedConversation(conv.id);
+            });
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.setAttribute('aria-label', 'Delete saved chat');
+            delBtn.className = 'shrink-0 px-2 py-1 text-[10px] font-mono uppercase rounded-md text-zinc-500 hover:text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer';
+            delBtn.textContent = 'Del';
+            delBtn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                const confirmed = window.showConfirmToast
+                    ? await window.showConfirmToast('Delete this saved conversation permanently?', 'Delete', 'Cancel')
+                    : true;
+                if (!confirmed) return;
+                await deleteSavedConversation(conv.id);
+            });
+
+            row.appendChild(infoBtn);
+            row.appendChild(delBtn);
+            listEl.appendChild(row);
+        });
+    }
+
+    async function refreshSavedChats() {
+        const listEl = document.getElementById('saved-chats-list');
+        if (!window.isUserLoggedIn) {
+            cachedConversations = [];
+            renderSavedChatsList([]);
+            return;
+        }
+        if (listEl && cachedConversations.length === 0) {
+            listEl.innerHTML = '<p class="text-xs text-zinc-500 italic px-2 py-3">Loading saved chats...</p>';
+        }
+        try {
+            const res = await fetch('/api/chats', {
+                method: 'GET',
+                credentials: 'same-origin'
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            cachedConversations = Array.isArray(data.conversations) ? data.conversations : [];
+            renderSavedChatsList(cachedConversations);
+        } catch (err) {
+            console.warn('Could not load saved chats:', err);
+        }
+    }
+
+    async function openSavedConversation(convId) {
+        if (!window.isUserLoggedIn || !convId) return;
+        try {
+            const res = await fetch(`/api/chats?id=${encodeURIComponent(convId)}`, {
+                method: 'GET',
+                credentials: 'same-origin'
+            });
+            const data = await res.json();
+            if (!res.ok || !data.conversation) {
+                if (window.showToast) window.showToast(data.error || 'Could not load saved chat.', 'error');
+                return;
+            }
+            currentConversationId = data.conversation.id;
+            renderSavedChatsList(cachedConversations);
+            if (typeof window.SourNexChatBridge?.loadSavedConversation === 'function') {
+                window.SourNexChatBridge.loadSavedConversation(data.conversation, data.messages || []);
+            }
+            setDrawerOpen(false);
+        } catch (err) {
+            if (window.showToast) window.showToast(`Load chat failed: ${err.message}`, 'error');
+        }
+    }
+
+    async function deleteSavedConversation(convId) {
+        if (!window.isUserLoggedIn || !convId) return;
+        try {
+            const res = await fetch(`/api/chats?id=${encodeURIComponent(convId)}`, {
+                method: 'DELETE',
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'SourNex' }
+            });
+            if (!res.ok) {
+                const data = await res.json().catch(() => ({}));
+                if (window.showToast) window.showToast(data.error || 'Delete failed.', 'error');
+                return;
+            }
+            if (currentConversationId === convId) {
+                currentConversationId = null;
+                window.SourNexChatBridge?.startNewThread?.();
+            }
+            cachedConversations = cachedConversations.filter((c) => c.id !== convId);
+            renderSavedChatsList(cachedConversations);
+            if (window.showToast) window.showToast('Saved conversation deleted.', 'info', 2200);
+        } catch (err) {
+            if (window.showToast) window.showToast(`Delete failed: ${err.message}`, 'error');
+        }
+    }
+
+    async function onTurnSaved(payload) {
+        if (!window.isUserLoggedIn || !payload) return;
+        try {
+            const res = await fetch('/api/chats', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'SourNex'
+                },
+                body: JSON.stringify({
+                    action: 'save_turn',
+                    conversationId: currentConversationId || '',
+                    userPrompt: payload.promptText,
+                    assistantReply: payload.assistantReply,
+                    modelId: payload.modelId,
+                    modelName: payload.modelName,
+                    modelShort: payload.modelShort,
+                    layerNum: payload.layerNum,
+                    compressedMemory: payload.compressedMemory,
+                    isCompressed: payload.isCompressed
+                })
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data.conversation?.id) {
+                currentConversationId = data.conversation.id;
+                refreshSavedChats();
+            }
+        } catch (err) {
+            console.warn('Failed to persist chat turn:', err);
+        }
+    }
+
+    async function onContextUpdated(payload) {
+        if (!window.isUserLoggedIn || !currentConversationId || !payload) return;
+        try {
+            await fetch('/api/chats', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'SourNex'
+                },
+                body: JSON.stringify({
+                    action: 'update_context',
+                    conversationId: currentConversationId,
+                    compressedMemory: payload.compressedMemory,
+                    isCompressed: payload.isCompressed,
+                    activeModel: payload.activeModel
+                })
+            });
+        } catch {
+            // Non-blocking background context sync
+        }
+    }
+
+    function clearActiveConversation() {
+        currentConversationId = null;
+        renderSavedChatsList(cachedConversations);
+    }
+
+    function syncSavedChatsVisibility() {
+        const chatsBtn = document.getElementById('saved-chats-btn');
+        if (!chatsBtn) return;
+
+        if (window.isUserLoggedIn) {
+            chatsBtn.classList.remove('hidden');
+        } else {
+            chatsBtn.classList.add('hidden');
+            setDrawerOpen(false);
+            currentConversationId = null;
+            cachedConversations = [];
+            renderSavedChatsList([]);
+        }
+    }
+
+    function initSavedChats() {
+        const chatsBtn = document.getElementById('saved-chats-btn');
+        const drawer = document.getElementById('saved-chats-drawer');
+        const closeBtn = document.getElementById('saved-chats-close-btn');
+        const newChatBtn = document.getElementById('new-saved-chat-btn');
+
+        chatsBtn?.addEventListener('click', () => {
+            if (!window.isUserLoggedIn) {
+                if (typeof window.openAuthModal === 'function') {
+                    window.openAuthModal('Sign in to save and revisit your SourNexZ chat history.');
+                }
+                return;
+            }
+            setDrawerOpen(true);
+        });
+
+        closeBtn?.addEventListener('click', () => setDrawerOpen(false));
+
+        drawer?.addEventListener('click', (e) => {
+            if (e.target === drawer) {
+                setDrawerOpen(false);
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && drawer && !drawer.classList.contains('hidden')) {
+                setDrawerOpen(false);
+            }
+        });
+
+        newChatBtn?.addEventListener('click', () => {
+            currentConversationId = null;
+            renderSavedChatsList(cachedConversations);
+            window.SourNexChatBridge?.startNewThread?.();
+            setDrawerOpen(false);
+            if (window.showToast) window.showToast('Started a new chat thread.', 'info', 2000);
+        });
+
+        window.addEventListener('snx:authchange', () => {
+            syncSavedChatsVisibility();
+        });
+
+        syncSavedChatsVisibility();
+    }
+
     window.SourNexFeatures = {
         buildThinkingLoaderHtml,
-        startThoughtStepper
+        startThoughtStepper,
+        onTurnSaved,
+        onContextUpdated,
+        clearActiveConversation,
+        refreshSavedChats
     };
 
     document.addEventListener('DOMContentLoaded', () => {
         initMessageZoom();
         initAutoResizeInput();
+        initSavedChats();
     });
 })();

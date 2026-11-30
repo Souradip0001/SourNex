@@ -13,29 +13,31 @@
 
     function sanitizeUrl(url) {
         const trimmed = url.trim();
-        if (trimmed.startsWith('https://') || trimmed.startsWith('http://') || trimmed.startsWith('/')) {
+        if (trimmed.startsWith('https://') || trimmed.startsWith('http://') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
             return trimmed;
         }
         return '#';
     }
 
     function formatInline(escapedLine) {
-        const inlineCodeSlots = [];
+        const protectedSlots = [];
         let out = escapedLine.replace(/`([^`]+)`/g, (_, code) => {
-            const idx = inlineCodeSlots.length;
-            inlineCodeSlots.push(`<code class="snx-inline-code">${code}</code>`);
-            return `\u0000IC${idx}\u0000`;
+            const idx = protectedSlots.length;
+            protectedSlots.push(`<code class="snx-inline-code">${code}</code>`);
+            return `\u0000SL${idx}\u0000`;
         });
 
         out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, label, rawUrl) => {
+            const idx = protectedSlots.length;
             const safeHref = escapeHtml(sanitizeUrl(rawUrl));
-            return `<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+            protectedSlots.push(`<a href="${safeHref}" target="_blank" rel="noopener noreferrer">${label}</a>`);
+            return `\u0000SL${idx}\u0000`;
         });
 
         out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
         out = out.replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, '$1<em>$2</em>');
 
-        out = out.replace(/\u0000IC(\d+)\u0000/g, (_, idx) => inlineCodeSlots[Number(idx)] || '');
+        out = out.replace(/\u0000SL(\d+)\u0000/g, (_, idx) => protectedSlots[Number(idx)] || '');
         return out;
     }
 
