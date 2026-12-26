@@ -1,4 +1,22 @@
+import {
+    applyCorsHeaders,
+    checkDbRateLimit,
+    ensureSchema,
+    getClientIp,
+    getSql,
+    isCsrfSafe,
+    isOriginAllowed,
+    verifyTurnstileToken
+} from './_lib.js';
+
 export default async function handler(req, res) {
+    applyCorsHeaders(req, res, 'GET, POST, OPTIONS');
+
+    if (req.headers.origin && !isOriginAllowed(req)) {
+        return res.status(403).json({ success: false, error: 'Origin not allowed.' });
+    }
+    if (req.method === 'OPTIONS') return res.status(200).end();
+
     const siteKey = (process.env.TURNSTILE_SITE_KEY || '').trim();
     const secretKey = (process.env.TURNSTILE_SECRET_KEY || '').trim();
     const enabled = Boolean(siteKey && secretKey);
@@ -12,38 +30,35 @@ export default async function handler(req, res) {
     }
 
     if (req.method === 'POST') {
+        if (!isCsrfSafe(req)) {
+            return res.status(403).json({ success: false, error: 'Cross-site request blocked.' });
+        }
         if (!enabled) {
             return res.status(200).json({ success: true, skipped: true });
         }
 
         try {
+            const clientIp = getClientIp(req);
+            const sql = getSql();
+            if (sql) {
+                await ensureSchema(sql);
+                const rate = await checkDbRateLimit(sql, `turnstile:ip:${clientIp}`, 20, 15 * 60 * 1000);
+                if (!rate.allowed) {
+                    res.setHeader('Retry-After', String(rate.retryAfterSeconds));
+                    return res.status(429).json({ success: false, error: 'Too many CAPTCHA attempts. Please wait a few minutes.' });
+                }
+            }
+
             const token = typeof req.body?.token === 'string' ? req.body.token.trim() : '';
             if (!token) {
                 return res.status(400).json({ success: false, error: 'Missing CAPTCHA verification token.' });
             }
 
-            const forwarded = req.headers['x-forwarded-for'];
-            const remoteip = typeof forwarded === 'string' && forwarded.length > 0
-                ? forwarded.split(',')[0].trim()
-                : req.socket?.remoteAddress || '';
-
-            const formData = new URLSearchParams();
-            formData.append('secret', secretKey);
-            formData.append('response', token);
-            if (remoteip) formData.append('remoteip', remoteip);
-
-            const verifyRes = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: formData.toString(),
-                signal: AbortSignal.timeout(8000)
-            });
-
-            const outcome = await verifyRes.json();
-            if (!outcome.success) {
+            const outcome = await verifyTurnstileToken(token, clientIp);
+            if (!outcome.ok) {
                 return res.status(403).json({
                     success: false,
-                    error: 'CAPTCHA verification failed. Please retry.'
+                    error: outcome.error || 'CAPTCHA verification failed. Please retry.'
                 });
             }
 

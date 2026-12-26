@@ -1,3 +1,11 @@
+import {
+    checkDbRateLimit,
+    ensureSchema,
+    getClientIp,
+    getSql,
+    isOriginAllowed
+} from './_lib.js';
+
 const IP_RATE_WINDOW_MS = 2 * 60 * 60 * 1000; // 2 hours
 const IP_RATE_LIMIT_MAX = 25; // Supports 20 guest turns + occasional background memory compression
 const MAX_PROMPT_CHARS = 16000;
@@ -7,15 +15,7 @@ const MODELS_TIMEOUT_MS = 8000;
 
 const ipRateBuckets = new Map();
 
-function getClientIp(req) {
-    const forwarded = req.headers['x-forwarded-for'];
-    if (typeof forwarded === 'string' && forwarded.length > 0) {
-        return forwarded.split(',')[0].trim();
-    }
-    return req.socket?.remoteAddress || 'unknown';
-}
-
-function checkRateLimit(ip) {
+function checkMemoryRateLimit(ip) {
     const now = Date.now();
     // Prune expired buckets opportunistically to prevent unbounded memory growth
     if (ipRateBuckets.size > 1000) {
@@ -39,32 +39,27 @@ function checkRateLimit(ip) {
     return { allowed: true, remaining: IP_RATE_LIMIT_MAX - existing.count, resetAt: existing.resetAt };
 }
 
-function isOriginAllowed(req) {
-    const origin = req.headers.origin;
-    if (!origin) return true; // Same-origin or direct server calls without Origin header
-
-    const host = req.headers.host;
-    if (host && (origin === `https://${host}` || origin === `http://${host}`)) {
-        return true;
-    }
-
-    const configured = (process.env.ALLOWED_ORIGIN || 'https://sournexz.vercel.app')
-        .split(',')
-        .map(s => s.trim())
-        .filter(Boolean);
-
-    if (configured.includes(origin)) return true;
-
-    try {
-        const parsed = new URL(origin);
-        if (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') {
-            return true;
+async function checkChatRateLimit(ip) {
+    const sql = getSql();
+    if (sql) {
+        try {
+            await ensureSchema(sql);
+            const dbRate = await checkDbRateLimit(sql, `chat:ip:${ip}`, IP_RATE_LIMIT_MAX, IP_RATE_WINDOW_MS);
+            return {
+                allowed: dbRate.allowed,
+                remaining: Math.max(0, IP_RATE_LIMIT_MAX - dbRate.count),
+                retryAfterSeconds: dbRate.retryAfterSeconds
+            };
+        } catch (err) {
+            console.warn('[SourNex Chat API] DB rate-limit fallback to memory:', err.message);
         }
-    } catch {
-        return false;
     }
-
-    return false;
+    const memRate = checkMemoryRateLimit(ip);
+    return {
+        allowed: memRate.allowed,
+        remaining: memRate.remaining,
+        retryAfterSeconds: Math.max(1, Math.ceil((memRate.resetAt - Date.now()) / 1000))
+    };
 }
 
 function isFreeModel(modelId) {
@@ -155,11 +150,10 @@ export default async function handler(req, res) {
             // Enforce per-IP rate limiting when using shared server credentials
             if (!hasValidUserKey) {
                 const ip = getClientIp(req);
-                const rate = checkRateLimit(ip);
+                const rate = await checkChatRateLimit(ip);
                 res.setHeader('X-RateLimit-Remaining', String(rate.remaining));
                 if (!rate.allowed) {
-                    const retryAfterSeconds = Math.max(1, Math.ceil((rate.resetAt - Date.now()) / 1000));
-                    res.setHeader('Retry-After', String(retryAfterSeconds));
+                    res.setHeader('Retry-After', String(rate.retryAfterSeconds));
                     return res.status(429).json({
                         error: 'Rate limit exceeded. Sign in with your own provider key or wait for the 2-hour reset.'
                     });

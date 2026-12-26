@@ -238,25 +238,40 @@ document.addEventListener('DOMContentLoaded', () => {
         hasChatHistory = transcriptParts.length > 0;
         outputLayerCounter = maxLayer + 1;
 
-        if (conversation.active_model && dynamicModelDock) {
-            const matchingBtn = Array.from(dynamicModelDock.querySelectorAll('button:not([disabled])'))
-                .find((b) => b.getAttribute('data-model-id') === conversation.active_model);
-            if (matchingBtn) {
-                document.querySelectorAll('#dynamic-model-dock button:not([disabled])').forEach((b) => {
-                    b.classList.remove('border-luxury-gold/40', 'text-luxury-gold', 'bg-luxury-gold/10');
-                    b.classList.add('border-transparent', 'text-zinc-300');
-                    b.setAttribute('aria-selected', 'false');
-                });
-                matchingBtn.classList.add('border-luxury-gold/40', 'text-luxury-gold', 'bg-luxury-gold/10');
-                matchingBtn.classList.remove('border-transparent', 'text-zinc-300');
-                matchingBtn.setAttribute('aria-selected', 'true');
-                selectedModelId = conversation.active_model;
-                const conf = modelMetadataRegistry[selectedModelId];
-                if (conf && selectedModelLabel) selectedModelLabel.textContent = conf.name;
-            }
+        if (conversation.active_model) {
+            selectActiveModel(conversation.active_model);
         }
 
         chatThread.scrollTop = chatThread.scrollHeight;
+    }
+
+    function selectActiveModel(modelId, fallbackLabel = '') {
+        if (!modelId) return;
+        selectedModelId = modelId;
+
+        const conf = modelMetadataRegistry[modelId];
+        const displayName = conf?.name || fallbackLabel || (modelId === 'openrouter/free' ? 'SourNexZ Router' : (modelId.split('/')[1] || modelId));
+        if (selectedModelLabel) selectedModelLabel.textContent = displayName;
+
+        if (!dynamicModelDock) return;
+        const buttons = Array.from(dynamicModelDock.querySelectorAll('button:not([disabled])'));
+        let matched = false;
+        buttons.forEach((b) => {
+            const isMatch = b.getAttribute('data-model-id') === modelId;
+            if (isMatch) {
+                matched = true;
+                b.classList.add('border-luxury-gold/40', 'text-luxury-gold', 'bg-luxury-gold/10');
+                b.classList.remove('border-transparent', 'text-zinc-300');
+                b.setAttribute('aria-selected', 'true');
+            } else {
+                b.classList.remove('border-luxury-gold/40', 'text-luxury-gold', 'bg-luxury-gold/10');
+                b.classList.add('border-transparent', 'text-zinc-300');
+                b.setAttribute('aria-selected', 'false');
+            }
+        });
+        if (!matched && selectedModelLabel && !displayName) {
+            selectedModelLabel.textContent = modelId;
+        }
     }
 
     window.SourNexChatBridge = {
@@ -495,17 +510,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         setModelDropdownOpen(false);
                         if (selectedModelId === model.id) return;
 
-                        document.querySelectorAll('#dynamic-model-dock button:not([disabled])').forEach(b => {
-                            b.classList.remove('border-luxury-gold/40', 'text-luxury-gold', 'bg-luxury-gold/10');
-                            b.classList.add('border-transparent', 'text-zinc-300');
-                            b.setAttribute('aria-selected', 'false');
-                        });
-                        btn.classList.add('border-luxury-gold/40', 'text-luxury-gold', 'bg-luxury-gold/10');
-                        btn.classList.remove('border-transparent', 'text-zinc-300');
-                        btn.setAttribute('aria-selected', 'true');
-
-                        selectedModelId = model.id;
-                        if (selectedModelLabel) selectedModelLabel.textContent = safeName;
+                        selectActiveModel(model.id, safeName);
 
                         if (hasChatHistory && !isContextCompressed && lastRespondedModelId && model.id !== lastRespondedModelId) {
                             await ensureCompressedContext('Compressing context for new model...');
@@ -855,9 +860,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 lastRespondedModelId = usedModelId;
 
                 const usedConf = modelMetadataRegistry[usedModelId] || {
-                    name: usedModelId.split('/')[1] || usedModelId,
-                    short: 'AI'
+                    name: usedModelId === 'openrouter/free' ? 'SourNexZ Router' : (usedModelId.split('/')[1] || usedModelId),
+                    short: usedModelId === 'openrouter/free' ? 'SNX' : 'AI'
                 };
+                if (usedModelId !== selectedModelId) {
+                    selectActiveModel(usedModelId, usedConf.name);
+                }
                 window.SourNexFeatures?.onTurnSaved?.({
                     promptText,
                     assistantReply: successfulResponse,
